@@ -1719,7 +1719,8 @@
   <section class="sheet-panel" id="sheetPanel">
     <div class="sheet-toolbar">
       <span>📊 <b id="sheetToolbarTitle">전체 일정 한눈에 보기</b> · 날짜 클릭 시 하단 지도에 동선 표시</span>
-      <div style="display:flex; align-items:center; gap:6px;">
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <button class="sm primary" onclick="openBulkHotelModal(selectedDay)" title="여러 날짜의 숙소·예약처·좌표를 한 번에 변경">🏨 숙소 일괄 변경</button>
         <div class="sheet-density-group" title="표 셀 크기 조절">
           <button id="btnDensXs" onclick="setSheetDensity('xs')">초압축</button>
           <button id="btnDensSm" class="active" onclick="setSheetDensity('sm')">컴팩트</button>
@@ -1775,7 +1776,7 @@
           </div>
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
             <button class="sm" id="btnDayVlog" onclick="openVlogModal('day', null)" style="background:#fdf2f8; color:#be185d; border-color:#f9a8d4;">📸 하루 기록</button>
-            <span class="badge" id="dayThemeBadge"></span>
+            <button class="sm" id="dayThemeBadge" onclick="openEditDayMetaModal(selectedDay)" title="클릭하여 날짜 테마·도시 수정" style="border-radius:999px; background:#e2e8f0; color:#334155; border:none;">일정 ✏️</button>
           </div>
         </div>
         <div id="dayVlogSummary"></div>
@@ -2543,6 +2544,85 @@
 
     <div class="modal-footer">
       <button onclick="closeVlogModal()">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- Bulk Hotel Edit Modal -->
+<div class="modal-backdrop" id="bulkHotelModal">
+  <div class="modal" style="max-width:480px;">
+    <h3>🏨 숙소 일괄 변경</h3>
+    <p>선택한 기간(시작일 ~ 종료일)의 숙소, 예약처, 1박 금액, 지도 좌표를 한 번에 변경합니다.</p>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+      <div class="form-group">
+        <label>시작 날짜</label>
+        <select id="bulkHotelStartDay" style="width:100%;"></select>
+      </div>
+      <div class="form-group">
+        <label>종료 날짜</label>
+        <select id="bulkHotelEndDay" style="width:100%;"></select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>숙소 이름 (비워두거나 '-' 입력 시 숙소 없음)</label>
+      <input type="text" id="bulkHotelName" placeholder="예: 멜버른 메리어트 독랜즈" />
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+      <div class="form-group">
+        <label>예약처 / 메모 (선택)</label>
+        <input type="text" id="bulkHotelBooking" placeholder="예: 아고다, 메리어트앱" />
+      </div>
+      <div class="form-group">
+        <label>1박 금액 (원 · 선택)</label>
+        <input type="number" id="bulkHotelCost" placeholder="예: 240000" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label>숙소 지도 위치 검색 (선택 · 검색하면 지도에 🏨 핀 표시)</label>
+      <div class="place-search-inline">
+        <input type="text" id="bulkHotelPlaceQuery" placeholder="숙소명 또는 주소 검색" onkeydown="if(event.key==='Enter'){event.preventDefault(); searchBulkHotelPlace();}" />
+        <button type="button" class="sm" onclick="searchBulkHotelPlace()">🔍 찾기</button>
+        <div class="search-results" id="bulkHotelPlaceResults"></div>
+      </div>
+      <div class="place-picked-tag" id="bulkHotelPlacePicked" style="margin-top:5px;">
+        <span id="bulkHotelPlacePickedText"></span>
+        <button type="button" class="sm danger" style="padding:1px 6px;" onclick="clearBulkHotelPlace()">위치 해제</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button onclick="closeBulkHotelModal()">취소</button>
+      <button class="primary" onclick="saveBulkHotel()">선택 기간에 일괄 적용</button>
+    </div>
+  </div>
+</div>
+
+<!-- Day Theme & City Edit Modal -->
+<div class="modal-backdrop" id="editDayMetaModal">
+  <div class="modal" style="max-width:450px;">
+    <h3 id="editDayMetaTitle">📅 하루 컨셉 · 도시 설정</h3>
+    <div class="form-group">
+      <label>도시명</label>
+      <input type="text" id="editDayCityInput" placeholder="예: 멜버른, 시드니, 도쿄" />
+    </div>
+    <div class="form-group">
+      <label>하루 컨셉 (빠른 선택 또는 직접 입력)</label>
+      <div class="emoji-picker-row" id="dayConceptChips" style="margin-bottom:7px;">
+        <button type="button" class="emoji-chip" style="font-size:11.5px; padding:4px 8px;" onclick="pickDayConcept('출국·도착')">✈️ 출국·도착</button>
+        <button type="button" class="emoji-chip" style="font-size:11.5px; padding:4px 8px;" onclick="pickDayConcept('시내')">🏙️ 시내</button>
+        <button type="button" class="emoji-chip" style="font-size:11.5px; padding:4px 8px;" onclick="pickDayConcept('투어')">🚌 투어</button>
+        <button type="button" class="emoji-chip" style="font-size:11.5px; padding:4px 8px;" onclick="pickDayConcept('드라이브')">🚗 드라이브</button>
+        <button type="button" class="emoji-chip" style="font-size:11.5px; padding:4px 8px;" onclick="pickDayConcept('호캉스')">🏨 호캉스</button>
+        <button type="button" class="emoji-chip" style="font-size:11.5px; padding:4px 8px;" onclick="pickDayConcept('맛집·카페')">🍽️ 맛집·카페</button>
+        <button type="button" class="emoji-chip" style="font-size:11.5px; padding:4px 8px;" onclick="pickDayConcept('쇼핑')">🛍️ 쇼핑</button>
+        <button type="button" class="emoji-chip" style="font-size:11.5px; padding:4px 8px;" onclick="pickDayConcept('도시간 이동')">🚆 도시간 이동</button>
+        <button type="button" class="emoji-chip" style="font-size:11.5px; padding:4px 8px;" onclick="pickDayConcept('자유일정')">🌿 자유일정</button>
+        <button type="button" class="emoji-chip" style="font-size:11.5px; padding:4px 8px;" onclick="pickDayConcept('귀국')">🏠 귀국</button>
+      </div>
+      <input type="text" id="editDayThemeInput" placeholder="원하는 하루 컨셉을 직접 입력 (비워두면 표시 안 함)" />
+    </div>
+    <div class="modal-footer">
+      <button onclick="closeEditDayMetaModal()">취소</button>
+      <button class="primary" onclick="saveEditDayMeta()">저장</button>
     </div>
   </div>
 </div>
@@ -4353,13 +4433,16 @@ function renderExcelSheet() {
         <span style="font-size:11px; font-weight:800;">D${d.day} <span style="font-weight:500; color:var(--muted);">${d.date}(${d.weekday})</span></span>
         <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:${getCityColor(d.city)}; flex-shrink:0;" title="${d.city}"></span>
       </div>
-      <div style="font-size:9.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${d.city}${d.theme ? '·' + escapeHtml(d.theme) : ''}</div>
+      <div style="font-size:9.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; justify-content:space-between; gap:2px;" onclick="event.stopPropagation(); openEditDayMetaModal(${d.day})" title="클릭하여 하루 컨셉·도시 수정">
+        <span style="overflow:hidden; text-overflow:ellipsis;">${escapeHtml(d.city)}${d.theme ? '·' + escapeHtml(d.theme) : ''}</span>
+        <span style="font-size:9px; opacity:0.65;">✏️</span>
+      </div>
     </th>
   `).join('');
 
-  const hotelCells = `<td class="time-col">숙소</td>` + state.days.map(d => {
-    const hText = d.hotel && d.hotel !== '-' ? d.hotel : '귀국일';
-    return `<td class="${d.day === selectedDay ? 'active-col' : ''}" onclick="selectDayFromSheet(${d.day})" style="cursor:pointer;" title="${escapeHtml(hText)}">🏨 ${escapeHtml(hText)}</td>`;
+  const hotelCells = `<td class="time-col" onclick="openBulkHotelModal(selectedDay)" style="cursor:pointer;" title="클릭하여 숙소 일괄 변경">숙소✏️</td>` + state.days.map(d => {
+    const hText = d.hotel && d.hotel !== '-' ? d.hotel : '숙소 없음';
+    return `<td class="${d.day === selectedDay ? 'active-col' : ''}" onclick="openBulkHotelModal(${d.day})" style="cursor:pointer;" title="클릭하여 숙소 변경: ${escapeHtml(hText)}">🏨 ${escapeHtml(hText)}</td>`;
   }).join('');
 
   // Determine hour rows (08:00 ~ 23:00, expanded if any item is earlier)
@@ -5925,6 +6008,157 @@ function downloadBlogHtml() {
   a.click();
 }
 
+
+// --- Bulk Hotel Edit (Excel View & Day View) ---
+let bulkHotelPickedCoords = null;
+let bulkHotelSearchCache = [];
+
+function openBulkHotelModal(defaultDayNum) {
+  const startSel = document.getElementById('bulkHotelStartDay');
+  const endSel = document.getElementById('bulkHotelEndDay');
+  const opts = state.days.map(d => `<option value="${d.day}">Day ${d.day} (${d.date}${d.weekday ? ' ' + d.weekday : ''}) · ${escapeHtml(d.city)}</option>`).join('');
+  startSel.innerHTML = opts;
+  endSel.innerHTML = opts;
+
+  const targetDay = state.days.find(d => d.day === defaultDayNum) || state.days[0];
+  if (!targetDay) return;
+
+  // Auto-select consecutive days that currently share the same hotel
+  let endDay = targetDay.day;
+  if (targetDay.hotel && targetDay.hotel !== '-') {
+    for (let i = state.days.findIndex(x => x.day === targetDay.day) + 1; i < state.days.length; i++) {
+      if (state.days[i].hotel === targetDay.hotel) endDay = state.days[i].day;
+      else break;
+    }
+  }
+
+  startSel.value = String(targetDay.day);
+  endSel.value = String(endDay);
+  document.getElementById('bulkHotelName').value = (targetDay.hotel && targetDay.hotel !== '-') ? targetDay.hotel : '';
+  document.getElementById('bulkHotelBooking').value = targetDay.booking || '';
+  document.getElementById('bulkHotelCost').value = targetDay.hotelCost || '';
+  document.getElementById('bulkHotelPlaceQuery').value = '';
+  document.getElementById('bulkHotelPlaceResults').classList.remove('open');
+
+  if (Array.isArray(targetDay.hotelCoords) && targetDay.hotelCoords.length === 2) {
+    bulkHotelPickedCoords = [targetDay.hotelCoords[0], targetDay.hotelCoords[1]];
+    document.getElementById('bulkHotelPlacePickedText').textContent = `📍 현재 좌표 (${bulkHotelPickedCoords[0].toFixed(4)}, ${bulkHotelPickedCoords[1].toFixed(4)})`;
+    document.getElementById('bulkHotelPlacePicked').classList.add('show');
+  } else {
+    bulkHotelPickedCoords = null;
+    document.getElementById('bulkHotelPlacePicked').classList.remove('show');
+  }
+
+  document.getElementById('bulkHotelModal').classList.add('open');
+  document.getElementById('bulkHotelName').focus();
+}
+
+function closeBulkHotelModal() {
+  document.getElementById('bulkHotelModal').classList.remove('open');
+}
+
+async function searchBulkHotelPlace() {
+  const q = document.getElementById('bulkHotelPlaceQuery').value.trim();
+  const resEl = document.getElementById('bulkHotelPlaceResults');
+  if (!q) return;
+  resEl.innerHTML = `<div style="padding:8px; font-size:11.5px; color:var(--muted); text-align:center;">🔍 숙소 위치 검색 중...</div>`;
+  resEl.classList.add('open');
+  const items = await geocodePlacesGlobal(q, 5);
+  bulkHotelSearchCache = items;
+  if (items.length === 0) {
+    resEl.innerHTML = `<div style="padding:8px; font-size:11.5px; color:var(--muted); text-align:center;">검색 결과가 없습니다. 영문 숙소명이나 주소로 검색해 보세요.</div>`;
+    return;
+  }
+  resEl.innerHTML = items.map((it, idx) => `
+    <div class="search-result-item" onclick="pickBulkHotelPlace(${idx})">
+      <div class="search-result-name">🏨 ${escapeHtml(it.name)}</div>
+      <div class="search-result-addr">${escapeHtml(it.addr)}</div>
+    </div>
+  `).join('');
+}
+
+function pickBulkHotelPlace(idx) {
+  const it = (bulkHotelSearchCache || [])[idx];
+  if (!it) return;
+  bulkHotelPickedCoords = [Number(it.lat.toFixed(5)), Number(it.lng.toFixed(5))];
+  document.getElementById('bulkHotelPlaceResults').classList.remove('open');
+  document.getElementById('bulkHotelPlacePickedText').textContent = `📍 ${it.name} (${it.lat.toFixed(4)}, ${it.lng.toFixed(4)})`;
+  document.getElementById('bulkHotelPlacePicked').classList.add('show');
+  if (!document.getElementById('bulkHotelName').value.trim()) {
+    document.getElementById('bulkHotelName').value = it.name;
+  }
+}
+
+function clearBulkHotelPlace() {
+  bulkHotelPickedCoords = null;
+  document.getElementById('bulkHotelPlacePicked').classList.remove('show');
+  document.getElementById('bulkHotelPlaceQuery').value = '';
+}
+
+function saveBulkHotel() {
+  let sDay = Number(document.getElementById('bulkHotelStartDay').value);
+  let eDay = Number(document.getElementById('bulkHotelEndDay').value);
+  if (sDay > eDay) [sDay, eDay] = [eDay, sDay];
+
+  const hotelName = document.getElementById('bulkHotelName').value.trim() || '-';
+  const booking = document.getElementById('bulkHotelBooking').value.trim();
+  const cost = Number(document.getElementById('bulkHotelCost').value) || 0;
+
+  state.days.forEach(d => {
+    if (d.day >= sDay && d.day <= eDay) {
+      d.hotel = hotelName;
+      d.booking = hotelName === '-' ? '' : booking;
+      d.hotelCost = hotelName === '-' ? 0 : cost;
+      d.hotelCoords = (hotelName === '-' || !bulkHotelPickedCoords) ? null : [bulkHotelPickedCoords[0], bulkHotelPickedCoords[1]];
+    }
+  });
+
+  closeBulkHotelModal();
+  saveLocalData();
+  renderAll();
+}
+
+// --- Day Theme & City Edit ---
+let editingMetaDayNum = null;
+
+function pickDayConcept(concept) {
+  document.getElementById('editDayThemeInput').value = concept;
+  document.querySelectorAll('#dayConceptChips .emoji-chip').forEach(b => {
+    b.classList.toggle('active', b.textContent.includes(concept));
+  });
+}
+
+function openEditDayMetaModal(dayNum) {
+  const d = state.days.find(x => x.day === dayNum);
+  if (!d) return;
+  editingMetaDayNum = dayNum;
+  document.getElementById('editDayMetaTitle').textContent = `📅 Day ${d.day} (${d.date}) 하루 컨셉 · 도시 설정`;
+  document.getElementById('editDayCityInput').value = d.city || '';
+  document.getElementById('editDayThemeInput').value = d.theme || '';
+  document.querySelectorAll('#dayConceptChips .emoji-chip').forEach(b => {
+    b.classList.toggle('active', Boolean(d.theme) && b.textContent.includes(d.theme));
+  });
+  document.getElementById('editDayMetaModal').classList.add('open');
+  document.getElementById('editDayThemeInput').focus();
+}
+
+function closeEditDayMetaModal() {
+  document.getElementById('editDayMetaModal').classList.remove('open');
+  editingMetaDayNum = null;
+}
+
+function saveEditDayMeta() {
+  const d = state.days.find(x => x.day === editingMetaDayNum);
+  if (!d) return;
+  const city = document.getElementById('editDayCityInput').value.trim();
+  const theme = document.getElementById('editDayThemeInput').value.trim();
+  if (city) d.city = city;
+  d.theme = theme;
+  closeEditDayMetaModal();
+  saveLocalData();
+  renderAll();
+}
+
 // --- Data Persistence ---
 function loadLocalData() {
   return JSON.parse(JSON.stringify(DEFAULT_DATA));
@@ -6246,7 +6480,7 @@ function renderSelectedDay() {
   if (!d) return;
 
   document.getElementById('dayTitle').textContent = `Day ${d.day} · ${d.date}${d.weekday ? '(' + d.weekday + ')' : ''} — ${d.city}`;
-  document.getElementById('dayThemeBadge').textContent = d.theme || '일정';
+  document.getElementById('dayThemeBadge').textContent = (d.theme || '일정') + ' ✏️';
   document.getElementById('dayHotelLine').innerHTML = d.hotel && d.hotel !== '-'
     ? `<span>🏨 ${escapeHtml(d.hotel)}</span>${d.booking ? `<span>📌 ${escapeHtml(d.booking)}</span>` : ''}${d.hotelCost ? `<span>💳 ${d.hotelCost.toLocaleString()}원/박</span>` : ''}`
     : `<span>${d.day === state.days.length ? '✈️ 마무리/귀국일' : '🏨 숙소 미정'}</span>`;
@@ -6969,7 +7203,7 @@ document.addEventListener('visibilitychange', () => {
 
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
       const swCode = `
-        const CACHE_NAME = 'travel-hub-v15';
+        const CACHE_NAME = 'travel-hub-v17';
         self.addEventListener('install', e => {
           e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(['./'])));
           self.skipWaiting();
