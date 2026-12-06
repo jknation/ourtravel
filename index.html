@@ -1468,6 +1468,39 @@
       transform: scale(1.12);
     }
 
+    
+    /* Fixed Top (Day Strip + Day Header) & Scrollable Schedule Body */
+    #tab-itinerary.active {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 0;
+    }
+    .itinerary-sticky-top {
+      flex-shrink: 0;
+      background: var(--bg);
+      padding: 12px 14px 8px;
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+      z-index: 10;
+    }
+    .itinerary-sticky-top .day-strip {
+      margin-bottom: 8px;
+    }
+    .itinerary-header-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 13px;
+      box-shadow: var(--shadow);
+    }
+    .itinerary-scroll-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px 24px;
+      min-height: 0;
+    }
+
     /* Responsive Mobile & Field Travel UX */
     @media (max-width: 900px) {
       body {
@@ -1598,6 +1631,12 @@
 
       /* Touch-friendly cards & action buttons */
       .tab-content {
+        padding: 10px 10px 24px;
+      }
+      .itinerary-sticky-top {
+        padding: 8px 10px 6px;
+      }
+      .itinerary-scroll-body {
         padding: 10px 10px 24px;
       }
       .card {
@@ -1766,22 +1805,26 @@
 
     <!-- TAB 1: ITINERARY -->
     <div class="tab-content active" id="tab-itinerary">
-      <div class="day-strip" id="dayStrip"></div>
-
-      <div class="card">
-        <div class="day-header">
-          <div>
-            <h2 id="dayTitle">Day 1</h2>
-            <div class="hotel-line" id="dayHotelLine"></div>
+      <div class="itinerary-sticky-top">
+        <div class="day-strip" id="dayStrip"></div>
+        <div class="itinerary-header-card">
+          <div class="day-header">
+            <div>
+              <h2 id="dayTitle">Day 1</h2>
+              <div class="hotel-line" id="dayHotelLine"></div>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <button class="sm" id="btnDayVlog" onclick="openVlogModal('day', null)" style="background:#fdf2f8; color:#be185d; border-color:#f9a8d4;">📸 하루 기록</button>
+              <button class="sm" id="dayThemeBadge" onclick="openEditDayMetaModal(selectedDay)" title="클릭하여 날짜 테마·도시 수정" style="border-radius:999px; background:#e2e8f0; color:#334155; border:none;">일정 ✏️</button>
+            </div>
           </div>
-          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-            <button class="sm" id="btnDayVlog" onclick="openVlogModal('day', null)" style="background:#fdf2f8; color:#be185d; border-color:#f9a8d4;">📸 하루 기록</button>
-            <button class="sm" id="dayThemeBadge" onclick="openEditDayMetaModal(selectedDay)" title="클릭하여 날짜 테마·도시 수정" style="border-radius:999px; background:#e2e8f0; color:#334155; border:none;">일정 ✏️</button>
-          </div>
+          <div id="dayVlogSummary"></div>
         </div>
-        <div id="dayVlogSummary"></div>
+      </div>
 
-        <div class="item-list" id="scheduleList"></div>
+      <div class="itinerary-scroll-body">
+      <div class="card">
+        <div class="item-list" id="scheduleList" style="margin-top:0;"></div>
 
         <form class="schedule-add-box" onsubmit="addScheduleItem(event)">
           <div class="schedule-add-row1">
@@ -1863,6 +1906,7 @@
           <input type="text" id="nearbyNoteInput" placeholder="메모 (예: 플랫화이트 맛집, 기념품샵)" style="grid-column: 1 / 3;" />
           <button type="submit" class="primary">+ 추가</button>
         </form>
+      </div>
       </div>
     </div>
 
@@ -4314,10 +4358,21 @@ function saveEditItem() {
 // --- Transit / Transfer Edit Modal ---
 let transitTargetItemId = null;
 
-function openTransitModal(itemId, fromLabel, toLabel) {
+function openTransitModal(itemId) {
   const d = state.days.find(x => x.day === selectedDay);
-  const item = d ? d.items.find(x => x.id === itemId) : null;
-  if (!item) return;
+  if (!d) return;
+  const idx = d.items.findIndex(x => x.id === itemId);
+  if (idx === -1) return;
+  const item = d.items[idx];
+
+  let fromLabel = '이전 일정';
+  if (idx > 0) {
+    fromLabel = d.items[idx - 1].title || '이전 일정';
+  } else if (d.day > 1 && d.hotel && d.hotel !== '-') {
+    fromLabel = `숙소(${d.hotel})`;
+  }
+  const toLabel = item.title || '다음 일정';
+
   transitTargetItemId = itemId;
   document.getElementById('transitRouteTitle').textContent = `${fromLabel} → ${toLabel}`;
   const t = item.transitFromPrev || {};
@@ -6533,13 +6588,12 @@ function renderSelectedDay() {
   d.items.forEach((item, idx) => {
     const showConnector = startsFromHotel || idx > 0;
     if (showConnector) {
-      const fromEsc = escapeHtml(lastTitle || '이전 일정').replace(/'/g, "\\'");
-      const toEsc = escapeHtml(item.title).replace(/'/g, "\\'");
+      const safeId = escapeHtml(item.id);
       if (item.transitFromPrev) {
         const customText = formatCustomTransit(item.transitFromPrev);
         htmlParts.push(`
           <div class="travel-connector">
-            <button class="transit-btn custom" onclick="openTransitModal('${item.id}', '${fromEsc}', '${toEsc}')">${escapeHtml(customText)} ✏️</button>
+            <button type="button" class="transit-btn custom" onclick="openTransitModal('${safeId}')">${escapeHtml(customText)} ✏️</button>
           </div>`);
       } else {
         let autoEst = null;
@@ -6549,12 +6603,12 @@ function renderSelectedDay() {
         if (autoEst) {
           htmlParts.push(`
             <div class="travel-connector">
-              <button class="transit-btn" onclick="openTransitModal('${item.id}', '${fromEsc}', '${toEsc}')">${autoEst.fullLabel} · + 이동 입력</button>
+              <button type="button" class="transit-btn" onclick="openTransitModal('${safeId}')">${autoEst.fullLabel} · 이동 변경 ✏️</button>
             </div>`);
         } else {
           htmlParts.push(`
             <div class="travel-connector">
-              <button class="transit-btn empty" onclick="openTransitModal('${item.id}', '${fromEsc}', '${toEsc}')">+ 이동 추가</button>
+              <button type="button" class="transit-btn empty" onclick="openTransitModal('${safeId}')">+ 이동 수단 추가</button>
             </div>`);
         }
       }
@@ -7203,7 +7257,7 @@ document.addEventListener('visibilitychange', () => {
 
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
       const swCode = `
-        const CACHE_NAME = 'travel-hub-v17';
+        const CACHE_NAME = 'travel-hub-v18';
         self.addEventListener('install', e => {
           e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(['./'])));
           self.skipWaiting();
