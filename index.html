@@ -2019,13 +2019,23 @@
       </div>
 
       <div class="card">
-        <div class="section-title">
+        <div class="section-title" style="flex-wrap:wrap; gap:6px;">
           <span>🧾 지출 내역</span>
-          <select id="expenseFilter" onchange="renderExpenses()" style="padding:3px 6px; font-size:11.5px;">
-            <option value="all">전체 보기</option>
-            <option value="unpaid">미결제만</option>
-            <option value="paid">결제완료만</option>
-          </select>
+          <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
+            <select id="expenseSort" onchange="renderExpenses()" style="padding:3px 6px; font-size:11.5px;">
+              <option value="manual">↕️ 내 순서</option>
+              <option value="amount_desc">금액 높은순</option>
+              <option value="amount_asc">금액 낮은순</option>
+              <option value="category">카테고리별</option>
+              <option value="unpaid_first">미결제 먼저</option>
+              <option value="paid_first">결제완료 먼저</option>
+            </select>
+            <select id="expenseFilter" onchange="renderExpenses()" style="padding:3px 6px; font-size:11.5px;">
+              <option value="all">전체 보기</option>
+              <option value="unpaid">미결제만</option>
+              <option value="paid">결제완료만</option>
+            </select>
+          </div>
         </div>
         <div id="expenseList"></div>
       </div>
@@ -7029,6 +7039,46 @@ function deleteExpense(id) {
   renderExpenses();
 }
 
+function moveExpense(id, dir) {
+  const sortEl = document.getElementById('expenseSort');
+  const sortMode = sortEl ? sortEl.value : 'manual';
+  const filter = document.getElementById('expenseFilter')?.value || 'all';
+
+  // If currently viewing a sorted list, commit that order to state.expenses first and switch to 'manual'
+  if (sortMode !== 'manual') {
+    if (sortMode === 'amount_desc') {
+      state.expenses.sort((a, b) => (Number(b.budgetKrw) || 0) - (Number(a.budgetKrw) || 0));
+    } else if (sortMode === 'amount_asc') {
+      state.expenses.sort((a, b) => (Number(a.budgetKrw) || 0) - (Number(b.budgetKrw) || 0));
+    } else if (sortMode === 'category') {
+      state.expenses.sort((a, b) => String(a.category || '').localeCompare(String(b.category || ''), 'ko'));
+    } else if (sortMode === 'unpaid_first') {
+      state.expenses.sort((a, b) => Number(Boolean(a.paid)) - Number(Boolean(b.paid)));
+    } else if (sortMode === 'paid_first') {
+      state.expenses.sort((a, b) => Number(Boolean(b.paid)) - Number(Boolean(a.paid)));
+    }
+    if (sortEl) sortEl.value = 'manual';
+  }
+
+  // Find visible indices so moving up/down works intuitively even when filtered
+  const visibleIndices = [];
+  state.expenses.forEach((e, idx) => {
+    const match = filter === 'all' ? true : (filter === 'paid' ? e.paid : !e.paid);
+    if (match) visibleIndices.push(idx);
+  });
+
+  const curIdx = state.expenses.findIndex(x => x.id === id);
+  const visPos = visibleIndices.indexOf(curIdx);
+  if (visPos === -1) return;
+  const targetVisPos = visPos + dir;
+  if (targetVisPos < 0 || targetVisPos >= visibleIndices.length) return;
+
+  const targetIdx = visibleIndices[targetVisPos];
+  [state.expenses[curIdx], state.expenses[targetIdx]] = [state.expenses[targetIdx], state.expenses[curIdx]];
+  saveLocalData();
+  renderExpenses();
+}
+
 function renderExpenses() {
   const totalBudget = state.expenses.reduce((s, e) => s + (Number(e.budgetKrw) || 0), 0);
   const totalPaid = state.expenses.filter(e => e.paid).reduce((s, e) => s + (Number(e.actualKrw || e.budgetKrw) || 0), 0);
@@ -7070,10 +7120,24 @@ function renderExpenses() {
     }
   });
 
-  // Expense list
+  // Expense list (filter + sort)
   const filter = document.getElementById('expenseFilter').value;
-  const filtered = state.expenses.filter(e => filter === 'all' ? true : (filter === 'paid' ? e.paid : !e.paid));
-  document.getElementById('expenseList').innerHTML = filtered.map(e => `
+  const sortMode = document.getElementById('expenseSort')?.value || 'manual';
+  let filtered = state.expenses.filter(e => filter === 'all' ? true : (filter === 'paid' ? e.paid : !e.paid));
+
+  if (sortMode === 'amount_desc') {
+    filtered = [...filtered].sort((a, b) => (Number(b.budgetKrw) || 0) - (Number(a.budgetKrw) || 0));
+  } else if (sortMode === 'amount_asc') {
+    filtered = [...filtered].sort((a, b) => (Number(a.budgetKrw) || 0) - (Number(b.budgetKrw) || 0));
+  } else if (sortMode === 'category') {
+    filtered = [...filtered].sort((a, b) => String(a.category || '').localeCompare(String(b.category || ''), 'ko'));
+  } else if (sortMode === 'unpaid_first') {
+    filtered = [...filtered].sort((a, b) => Number(Boolean(a.paid)) - Number(Boolean(b.paid)));
+  } else if (sortMode === 'paid_first') {
+    filtered = [...filtered].sort((a, b) => Number(Boolean(b.paid)) - Number(Boolean(a.paid)));
+  }
+
+  document.getElementById('expenseList').innerHTML = filtered.map((e, idx) => `
     <div class="expense-row">
       <div style="flex:1; min-width:0;">
         <div style="font-weight:700;">
@@ -7086,8 +7150,10 @@ function renderExpenses() {
       </div>
       <div style="text-align:right; flex-shrink:0;">
         <div style="font-weight:800;">${Number(e.budgetKrw).toLocaleString()}원</div>
-        <div style="margin-top:3px; display:flex; gap:4px; justify-content:flex-end;">
+        <div style="margin-top:3px; display:flex; gap:3px; justify-content:flex-end; align-items:center;">
           <button class="paid-pill ${e.paid ? 'yes' : 'no'}" onclick="toggleExpensePaid('${e.id}')">${e.paid ? '결제완료' : '예정'}</button>
+          <button class="icon-btn" title="위로 이동" onclick="moveExpense('${e.id}', -1)" ${idx === 0 ? 'disabled style="opacity:0.35; cursor:default;"' : ''}>▲</button>
+          <button class="icon-btn" title="아래로 이동" onclick="moveExpense('${e.id}', 1)" ${idx === filtered.length - 1 ? 'disabled style="opacity:0.35; cursor:default;"' : ''}>▼</button>
           <button class="icon-btn" title="수정" onclick="openEditExpenseModal('${e.id}')">✏️</button>
           <button class="icon-btn danger" title="삭제" onclick="deleteExpense('${e.id}')">✕</button>
         </div>
@@ -7257,7 +7323,7 @@ document.addEventListener('visibilitychange', () => {
 
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
       const swCode = `
-        const CACHE_NAME = 'travel-hub-v18';
+        const CACHE_NAME = 'travel-hub-v19';
         self.addEventListener('install', e => {
           e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(['./'])));
           self.skipWaiting();
